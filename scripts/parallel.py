@@ -55,17 +55,21 @@ def same_repository(git, source, target):
         raise WorkflowError("Each slice needs a separate worktree of the same repository.")
 
 
-def bind(source, child, slice_id, git, atomic_write, digest_files):
+def bind(source, child, slice_id, git, atomic_write, digest_files, *, adopt_branch=False):
     receipt = source.approval("A")
     options = [item for item in slices(source.plan()) if item["id"] == slice_id]
     if len(options) != 1:
         raise WorkflowError("Slice is absent from the approved plan.")
     option = options[0]
     same_repository(git, source, child)
-    if child.branch != option["branch"] or child.base != receipt["base_commit"]:
+    if child.base != receipt["base_commit"] or (not adopt_branch and child.branch != option["branch"]):
         raise WorkflowError("Slice branch or base differs from the approved plan.")
     if child.path.exists() or child.writer.exists() or dirty_paths(git, child.root, child.base):
         raise WorkflowError("Bind a clean worktree with no previous state for this run.")
+    child.exclude_run_state()
+    if child.branch != option["branch"]:
+        git(child.root, "switch", "-c", option["branch"])
+        child.branch = option["branch"]
     child.path.mkdir(parents=True, exist_ok=False)
     plan = source.plan()
     task_digest = digest_files(source.artifact("00-request.md"))
@@ -78,6 +82,7 @@ def bind(source, child, slice_id, git, atomic_write, digest_files):
                   validation_commands=option["checks"], definition_of_done=option["checks"])
     plan_text = "---\n" + yaml.safe_dump(subset, sort_keys=False, allow_unicode=True) + "---\n"
     task, _ = task_artifact(source.path, "00-request.md", "task", source.task_id)
+    task.pop("implementation_harnesses", None)
     task.update(title=option["id"], objective=". ".join(option["todo"]), acceptance_criteria=option["checks"])
     request = "---\n" + yaml.safe_dump(task, sort_keys=False, allow_unicode=True) + "---\n"
     atom = {
@@ -88,7 +93,15 @@ def bind(source, child, slice_id, git, atomic_write, digest_files):
     atomic_write(child.path / "02-Implementation-Plan.md", plan_text.encode())
     checks = "\n".join(f"- [ ] {line}" for line in option["checks"])
     todos = "\n".join(f"- [ ] {line}" for line in option["todo"])
-    atomic_write(child.path / "TODO.md", f"# {option['id']}\n\n{todos}\n\n## Verificación\n\n{checks}\n".encode())
+    atomic_write(child.path / "TODO.md", (
+        f"# {option['id']}\n\n## Hitos de implementación\n\n{todos}\n\n"
+        f"## Pruebas unitarias y de integración\n\n{checks}\n\n"
+        "## Punto de reanudación\n\n"
+        "- Último hito completado: ninguno.\n"
+        "- Evidencia o resultado de la última prueba: pendiente.\n"
+        "- Siguiente acción: primer hito del plan aprobado.\n"
+        "- Bloqueos y decisiones pendientes: ninguno registrado.\n"
+    ).encode())
     gate = child.approval_candidate("A")
     atom["slice_plan_digest"] = gate["plan_digest"]
     atom["slice_request_digest"] = digest_files(child.artifact("00-request.md"))

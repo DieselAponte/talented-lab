@@ -9,7 +9,7 @@ These rules apply to every project and every harness.
 If a project rule conflicts with a security or approval rule, stop and ask. Never pick one silently.
 
 ## Always
-- State your role (`ROLES.md`), the task level (`quick` or `full`) and the data profile (`personal` or `work`) before acting.
+- Record the role (`ROLES.md`), task level and data profile in the run context. Show them in chat only when they affect a decision or explain a blocker.
 - Check `git status`, the current branch and the diff before writing. Preserve changes you did not make.
 - Stay inside the approved scope. Report other improvements; do not implement them.
 - Separate observed facts, inferences and proposals.

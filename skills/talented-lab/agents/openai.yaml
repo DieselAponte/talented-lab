@@ -1,0 +1,6 @@
+interface:
+  display_name: "talented-lab"
+  short_description: "Start a supervised T3 Code task"
+  default_prompt: "Use $talented-lab to plan my T3 Code implementation."
+policy:
+  allow_implicit_invocation: false

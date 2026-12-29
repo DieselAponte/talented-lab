@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "results-input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["review", "criteria"],
+  "properties": {
+    "language": {"enum": ["es", "en"]},
+    "review": {"enum": ["completed", "partial", "blocked", "skipped"]},
+    "gap": {"type": "string", "minLength": 1},
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "status", "evidence"],
+        "properties": {
+          "number": {"type": "integer", "minimum": 1},
+          "status": {"enum": ["verified", "failed", "not_verified"]},
+          "evidence": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "refactors": {
+      "type": "object",
+      "propertyNames": {"pattern": "^LR-[0-9]{3,}$"},
+      "additionalProperties": {"type": "string", "minLength": 1}
+    }
+  }
+}

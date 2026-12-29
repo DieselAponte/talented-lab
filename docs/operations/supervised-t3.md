@@ -1,61 +1,103 @@
-# Operar Talented AI Stack desde T3 Code
+# Operar talented-lab desde T3 Code
 
-Abre T3 con el proyecto donde vas a trabajar. En sus Settings → Providers verifica las instancias de Codex, OpenCode y Pi. Desde el terminal del worktree ejecuta el resolver del checkout canónico. Pega su salida en el hilo y el proveedor indicados con modo **Supervised**. Esa acción activa Talented AI Stack para la etapa. La política y las skills se referencian desde su fuente única. Las instrucciones propias de cada proyecto se cargan desde su worktree.
+## Entrada mediante la skill
 
-Copia `templates/project-workflow/routing.example.yml` fuera de los proyectos y registra los IDs autorizados para cada harness y perfil. Puedes listar varios modelos de Pi bajo el perfil adecuado. Si hay varios, elige uno al preparar la etapa con `--model ID`. Verifica que cada proveedor pueda recibir los datos de ese perfil.
+En el host, registra la skill una vez con `python scripts/setup_t3.py --apply` desde el entorno virtual de talented-lab. Abre un hilo Codex en el proyecto de T3. Escribe `/talented-lab`, selecciona la skill y añade el contexto de trabajo. Si el menú de slash está configurado para ocultar skills, usa `$talented-lab`. El primer turno usa el worktree actual y prepara la auditoría y el plan. El agente coordina los cambios de etapa y tú apruebas el plan y las correcciones cuando corresponda. El registro añade un lanzador explícito al catálogo de Codex. Su procedimiento requiere las herramientas nativas de T3 para iniciar el flujo.
+
+Los comandos de abajo también sirven para diagnosticar precondiciones del resolver sin lanzar proveedores.
+
+Abre T3 con el proyecto donde vas a trabajar. En Settings → Providers verifica Codex, OpenCode y Pi. La política y las skills se referencian desde su fuente única. Cada proyecto conserva sus instrucciones locales.
+
+## Configuración del host
+
+`settings.json` contiene los valores iniciales. Ejecuta `workflow.py migrate-settings --apply`
+una sola vez para obtener `settings.local.json` con el pipeline, roles, preferencias y autorizaciones anteriores.
+En ese archivo, `roles` asigna el harness, `models` fija el modelo preferido y
+`profiles.<perfil>.<harness>` enumera los modelos autorizados. Puedes agregar perfiles y
+seleccionar uno en tu solicitud. Los perfiles adicionales usan las restricciones de datos
+de trabajo. Si hay varios modelos elegibles, `defaults.<perfil>.<harness>` elige el preferido
+dentro del perfil. `show-settings` muestra la configuración efectiva.
+
+`configuration --profile personal --visible-catalog RUTA` compara los IDs autorizados
+con los observados en T3.
+
+Tras la primera autorización del ID exacto observado para su perfil, el coordinador usa
+`remember-model --profile PERFIL --harness HARNESS --model ID --visible-catalog RUTA --confirm`.
+La preferencia se guarda para otras tareas de ese perfil en `settings.local.json`,
+fuera de Git. La autorización personal y la laboral se registran por separado.
 
 ## 1. Pide una implementación
 
-En el proyecto de destino, añade `/.workflow/` a su `.gitignore` antes de abrir los worktrees. Crea `.workflow/runs/<TASK-ID>/` y copia el contenido de `templates/project-workflow/00-request.md` a `00-request.md` en el worktree de integración, creado desde `develop` o la base decidida por el equipo. Usa un ID compartido para el plan. Durante `bind-slice` el resolver crea los directorios de ejecución en los otros worktrees, junto con su solicitud, plan acotado, autorización y checklist.
-
-> Tarea ADMIN-001. Quiero un panel administrador con un dashboard y el nuevo modelo `venta.entity.ts`. Divide frontend y backend donde las dependencias lo permitan. Propongo OpenCode en `feat/dashboard` y Pi en `feat/venta-model`. Define cómo coordinarán el contrato de datos y qué archivos y pruebas corresponden a cada rama. El dashboard debe mostrar los totales y sus estados vacío y de error. La entidad debe representar moneda y total de acuerdo con las convenciones del proyecto. Primero prepara el plan y señala qué decisiones requieren mi aprobación.
-
-En los comandos, reemplaza las rutas simbólicas por las del host T3. Ejecuta `prepare --task ADMIN-001 --stage plan --routing "RUTA_ROUTING"` usando `python "RUTA_CANONICA/scripts/workflow.py"`. Abre la etapa de Codex y pega el mensaje preparado.
+Invoca `/talented-lab` en el hilo del proyecto y escribe tu prompt. El orquestador usa el worktree activo, crea la solicitud y excluye los artefactos temporales mediante las exclusiones locales de Git. Si `.workflow/` ya está versionada, señala el conflicto. La [plantilla de solicitud](../../templates/project-workflow/00-request.md) documenta el formato interno.
 
 ## 2. Reparte el plan y abre dos hilos
 
 Codex determina qué trabajo es independiente y documenta `work_slices` en el frontmatter 1.1 del plan. Declara ramas distintas, archivos o directorios sin solapamiento, tareas y comandos reales. Para un directorio completo, termina el alcance con `/`. Si ambos frentes necesitan editar un archivo compartido o decidir un contrato, resuelve ese paso antes de abrir las dos ramas.
 
-```yaml
-work_slices:
-  - id: dashboard
-    harness: opencode
-    branch: feat/dashboard
-    paths: [apps/frontend/src/features/dashboard/]
-    todo: [Construir el dashboard contra el contrato acordado]
-    checks: [REEMPLAZAR_CON_EL_COMANDO_REAL_DEL_FRONTEND]
-  - id: venta-model
-    harness: pi
-    branch: feat/venta-model
-    paths: [apps/backend/src/ventas/]
-    todo: [Implementar venta.entity.ts y sus pruebas]
-    checks: [REEMPLAZAR_CON_EL_COMANDO_REAL_DEL_BACKEND]
-```
+1. Revisa el plan y registra la aprobación de implementación desde el worktree de integración con `approve --task ID-TAREA --gate A --confirm`.
+2. El coordinador ejecuta `dispatch-plan` para comprobar ambos frentes y modelos antes de enviarlos. Pide a T3 un worktree aislado por frente desde el commit aprobado y despacha OpenCode y Pi en paralelo. Dentro de cada hilo, `begin-slice --task ID-TAREA --slice FRENTE --integration-project "RUTA_INTEGRACION"` para cada frente verifica la base, vincula la rama aprobada y reclama el escritor.
+3. Cada agente implementa y ejecuta pruebas unitarias y de integración en el mismo encargo. Actualiza `TODO.md` tras cada hito con la última prueba y la siguiente acción. Después de compactar, lee ese punto de reanudación y el plan del frente. Entrega `03-Implementation-Report.md` con resultados, bloqueos y refactors propuestos. Registra `checkout_head` y `plan_digest`. Libera el escritor tras detenerlo.
+4. El coordinador espera resultados o bloqueos después de despachar. Si T3 no puede crear un worktree aislado, conserva el plan aprobado y reporta el bloqueo. Los hilos de verificación independientes se reservan para pruebas expresamente solicitadas.
 
-1. Revisa el plan y registra Gate A desde el worktree de integración con `approve --task ADMIN-001 --gate A --confirm`.
-2. En T3 abre dos worktrees desde el mismo commit aprobado, uno para cada rama. Registra cada uno con `bind-slice --task ADMIN-001 --slice dashboard --slice-project "RUTA_DASHBOARD"` y el equivalente para `venta-model`. Ejecuta estos dos comandos desde el worktree de integración.
-3. El resolver genera para cada worktree una solicitud acotada, plan local, recibo y `TODO.md`. Desde cada worktree ejecuta `prepare --task ADMIN-001 --stage implement --claim --routing "RUTA_ROUTING"` e inicia el hilo correspondiente. Ambos pueden avanzar simultáneamente.
-4. Cada agente aplica TDD en sus rutas, marca su checklist e informa comandos, resultados y commit probado en `03-Implementation-Report.md`. Incluye `checkout_head` en el frontmatter y el `plan_digest` del recibo local. El commit de cada slice requiere autorización según la política. Cuando el escritor se detenga, usa `release --task ADMIN-001 --stopped` en su worktree.
+### Permisos de los implementadores
+
+`permissions.mode` vale `auto` por defecto. Usa un hilo orquestador de T3 en Auto
+para que Codex pueda aplicar su revisión automática. Para OpenCode y Pi el despacho
+solicita explícitamente **Auto-accept edits**. Usa las herramientas nativas de lectura y
+edición y agrupa los comandos de TDD autorizados cuando el proveedor aún solicite permiso.
+Si cambias el valor a `supervised`, abre el hilo padre en **Supervised**. El resolver
+solicitará aprobación para las etapas delegadas. Comprueba el modo efectivo y las
+capacidades del servidor antes de arrancar los agentes.
+Las migraciones, la ampliación de alcance, los cambios de contratos y las operaciones Git
+sensibles siguen la política de aprobación.
+
+T3 ofrece revisión automática de comandos Auto en Codex. En OpenCode y Pi,
+**Auto-accept edits** cubre ediciones y puede seguir pidiendo permiso para comandos. Para OpenCode 2, el
+[ejemplo de permisos](../../templates/project-workflow/opencode-routine-permissions.json)
+muestra cómo autorizar solo inspecciones Git concretas mediante la política nativa del proyecto.
+Integrar esas reglas en una configuración existente requiere conservar sus reglas más restrictivas.
+[Modos de T3](https://t3.codes/docs/permission-modes) · [Permisos de Pi](https://t3.codes/docs/providers-pi) · [Permisos de OpenCode](https://opencode.ai/docs/permissions/)
 
 ## 3. Releva un solo worktree si se agota una cuota
 
+### Cambia de modelo dentro del mismo harness
+
+El harness autentica y descubre modelos. Talented Lab decide qué rutas se pueden usar con los datos del perfil. T3 aplica el cambio de modelo o el handoff en el worktree correspondiente.
+
+Para configurar una cadena, autoriza los IDs exactos en `profiles.<perfil>.<harness>`. Define la primera opción en `defaults` y pon los siguientes IDs en orden en `fallbacks.<perfil>.<harness>`. Por ejemplo, un modelo de OpenRouter como principal en Pi, uno de Groq como primer respaldo y uno de NVIDIA NIM como segundo respaldo cuando ya esté autenticado y visible. Agregar proveedores a Pi amplía el catálogo. Agregar modelos a `enabledModels` solo cambia la selección y la rotación manual. [Configuración de Pi](https://docs.earendil.com/pi/latest/settings) · [Credenciales de Pi](https://docs.earendil.com/pi/latest/providers)
+
+Ante un 402 con `in_flight_budget_exhausted`, OpenRouter indica que solicitudes activas o en liquidación ocupan el presupuesto temporal. Si decides conservar OpenRouter, respeta `Retry-After` cuando aparezca. Si el frente debe continuar, el orquestador busca el siguiente modelo visible y autorizado. Comprueba el ID exacto de la sesión, incluida la variante `:free` si corresponde. [Límites de OpenRouter](https://openrouter.ai/docs/api_reference/limits)
+
+```sh
+python scripts/workflow.py next-model --profile PERFIL --harness pi --failed ID_FALLIDO --visible-catalog CATALOGO.json
+```
+
+Repite `--failed` con cada ID agotado durante ese relevo para impedir ciclos. Usar otro proveedor en T3 puede requerir un handoff portable. Detén al agente fallido, conserva el worktree, TODO y permisos, y verifica que el otro frente siga de forma independiente. Este relevo lo coordina el orquestador cuando recibe el fallo. [Sesiones de Pi en T3](https://t3.codes/docs/providers-pi)
+
+### Releva el frente a otro harness
+
 Si OpenCode se detiene, Pi puede retomar ese worktree después de detener y liberar al escritor anterior. El otro worktree conserva su propio progreso. Si Pi tampoco puede seguir, Codex usa un modelo GPT aprobado para terminar la implementación pendiente. Una tarea asignada originalmente a Pi también puede pasar a Codex.
 
-Pide `HANDOFF.md` 1.1 con `from_harness`, tareas terminadas y pendientes, archivos cambiados y pruebas. Tras detener y liberar al escritor, ejecuta `snapshot --task ADMIN-001` en la rama afectada y copia su digest al handoff. Desde ese mismo worktree, `prepare --task ADMIN-001 --stage resume --claim --routing "RUTA_ROUTING"` verifica la autorización y los cambios y selecciona al siguiente harness. Mantén un solo escritor por worktree.
+Pide `HANDOFF.md` 1.1 con `from_harness`, tareas terminadas y pendientes, archivos cambiados y pruebas. Tras detener y liberar al escritor, ejecuta `snapshot --task ID-TAREA` en la rama afectada y copia su digest al handoff. Desde ese mismo worktree, `prepare --task ID-TAREA --stage resume --claim` verifica la autorización y los cambios y selecciona al siguiente harness. Mantén un solo escritor por worktree.
 
 ## 4. Integra, revisa e itera
 
-1. De regreso en el worktree de integración, ejecuta `check-integration --task ADMIN-001 --slice-project "RUTA_DASHBOARD" --slice-project "RUTA_VENTA"`. Este comando verifica commits, alcance, checklist y TDD de cada rama. `prepare --stage integrate` prepara la revisión de integración de Codex.
+1. De regreso en el worktree de integración, ejecuta `check-integration --task ID-TAREA --slice-project "RUTA_FRENTE_1" --slice-project "RUTA_FRENTE_2"`. Este comando verifica commits, alcance, checklist y TDD de cada rama. `prepare --stage integrate` prepara la revisión de integración de Codex.
 2. Revisa los commits exactos registrados y autoriza el merge. Integra ambas ramas en el worktree de integración, ejecuta los tests del conjunto y registra el resultado con `checkout_head` igual al commit integrado. Todavía queda por revisar antes de publicar en `develop`.
-3. Inicia `review` con Pi en un hilo de solo lectura. Puede elegir un modelo de su lista aprobada. Traspasa a Codex los hallazgos, la evidencia y las pruebas del build integrado. Usa Playwright cuando haya una UI en alcance.
-4. Inicia `triage` con Codex. Pide defectos reproducibles, recomendaciones y dudas o decisiones de refactorización. Codex prepara el resumen y un prompt de corrección para el alcance confirmado. Si apruebas correcciones, registra Gate B con `approve --gate B --confirm` y usa `prepare --stage fix --claim` con el harness autorizado. Libera el escritor y repite las pruebas y revisión afectadas.
+3. Tras integrar los frentes, Codex revisa ambos reportes de TDD y hace `review` en solo lectura sobre el resultado ejecutable, dentro del mismo ciclo autorizado. Usa el servidor local o la previsualización acordada y captura evidencia de interacción. Si la compilación falla, registra el fallo y prueba la alternativa aprobada. Omite Live Review solo si el plan registra la exclusión explícita.
+4. Inicia `triage` con Codex. Pide defectos reproducibles, recomendaciones y dudas o decisiones de refactorización. Codex prepara el resumen y un prompt de corrección para el alcance confirmado. Si apruebas correcciones, registra la aprobación de la corrección con `approve --gate B --confirm` y usa `prepare --stage fix --claim` con el harness autorizado. Libera el escritor y repite las pruebas y revisión afectadas.
 5. Prepara `closeout`. Revisa el resultado y autoriza el avance a `develop` y la publicación cuando corresponda a ese proyecto.
 
-### Mensaje para el triage
-
-> Codex, contrasta el informe de Pi con el plan, las pruebas y el diff integrado. Separa defectos reproducibles, mejoras e inconclusos. Dame el resumen, las dudas que debo decidir y el prompt para corregir únicamente los defectos que apruebe.
-
 ## Artefactos locales y documentación duradera
+
+El coordinador registra `Results-and-Recommendations.md` incluso cuando el cambio cumple
+todos los criterios, hay recomendaciones opcionales o Live Review quedó parcial o bloqueado.
+El informe enlaza a la evidencia disponible y deja los criterios pendientes visibles. Una
+corrección obligatoria o una refactorización respaldada por un defecto se distingue de una
+mejora opcional. Usa `record-results` tras triage o al informar un bloqueo de verificación.
+El [preset de triage](../../presets/05-review-triage.md) describe la entrada y el brief de salida.
+La [guía de prompting](prompting.md) describe qué contexto entregar a cada harness.
+
 
 Cada worktree tiene su propio `.workflow/runs/<TASK-ID>/`. Dos ramas pueden usar el
 mismo ID y el mismo nombre `TODO.md` sin escribir sobre el mismo archivo. El autor de
@@ -65,7 +107,7 @@ que se revisaron. Para un relevo, el siguiente harness abre el mismo worktree y
 compara `HANDOFF.md` con el checkout y la aprobación. La coordinación usa esos
 artefactos y las transiciones que supervisas en T3.
 
-Ignora `/.workflow/` en el proyecto y en sus ramas antes de generar las corridas.
+El resolver registra la exclusión local antes de preparar una corrida.
 Conserva la carpeta local hasta cerrar la tarea. Si mueves la tarea a otro equipo,
 transfiere el estado por un canal autorizado y vuelve a verificar rutas, rama, commit
 y cambios locales. Un merge o push no mueve esos archivos temporales.
@@ -86,26 +128,4 @@ un relevo real.
 
 ## Flujo
 
-
-```mermaid
-flowchart TD
-    A["Solicitud en T3"] --> B["Codex divide el plan y define los contratos"]
-    B --> C{"Gate A"}
-    C -->|Ajustes| B
-    C -->|Aprobado| D["OpenCode · feat/dashboard · TODO y TDD"]
-    C -->|Aprobado| E["Pi · feat/venta-model · TODO y TDD"]
-    D -->|Cuota agotada| P["Pi retoma dashboard tras el handoff"]
-    P -->|Pi no puede continuar| G["Codex GPT retoma el worktree afectado"]
-    E -->|Pi no puede continuar| G
-    D --> I["Ambas ramas listas con pruebas"]
-    E --> I
-    P --> I
-    G --> I
-    I --> J["Merge autorizado y pruebas del conjunto"]
-    J --> K["Pi ejecuta Live Review"]
-    K --> L["Codex verifica hallazgos y prepara el prompt"]
-    L --> M{"¿Apruebas correcciones?"}
-    M -->|Gate B| N["Ejecutar correcciones y volver a probar"]
-    N --> K
-    M -->|Resultado aceptado| O["Cierre y publicación autorizada en develop"]
-```
+El [diagrama y la descripción de componentes](../../README.md#flujo-de-trabajo) están en el README.

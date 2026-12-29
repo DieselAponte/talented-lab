@@ -1,8 +1,9 @@
 # Security and Data Profiles
 
 ## Profiles
-A project declares its profile in its `AGENTS.md`: `data_profile: personal` or `data_profile: work`.
-No declaration means `work`.
+A project can declare `data_profile` in its `AGENTS.md`. The host settings may define
+additional named profiles with their own approved endpoints. No declaration means
+`work`. Apply work data restrictions to custom profiles.
 
 | | `personal` | `work` |
 |---|---|---|
@@ -10,7 +11,8 @@ No declaration means `work`.
 | Free or trial endpoints | Allowed for non-sensitive code after checking terms | Not allowed unless on the work list |
 | Browser and accounts | Dedicated QA profile | Dedicated QA profile, test accounts only |
 
-Approved lists live in `models/model-routing.yml`. If the provider is not listed, do not send project content to it.
+Approved lists live in `settings.local.json`. Confirm that the actual endpoint is
+approved for the selected profile before sending project content.
 An agent cannot verify which provider serves it unless the harness shows it; if unknown under `work`, ask the developer.
 
 ## Both profiles

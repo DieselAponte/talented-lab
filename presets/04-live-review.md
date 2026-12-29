@@ -10,9 +10,11 @@
 
 ## Output structure
 
-## Environment
-## Flows covered
-## Findings (same IDs as live-review.json)
-## Not tested
+Translate the visible headings into the developer's language and preserve the section markers.
 
-live-review.json must match `schemas/live-review.schema.json`. New findings use classification `unclassified`.
+## Environment <!-- lab:environment -->
+## Flows covered <!-- lab:flows -->
+## Findings <!-- lab:findings -->
+## Not tested <!-- lab:not-tested -->
+
+live-review.json must match `schemas/live-review.schema.json` and contain the same finding IDs as the Markdown. New findings use classification `unclassified`.

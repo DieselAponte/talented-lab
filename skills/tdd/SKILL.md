@@ -6,14 +6,21 @@ description: Implement approved changes with test-driven development. Use for an
 # TDD
 
 Role: implementer. Requires an approved plan (Gate A, Gate B for fixes, or quick approval).
+Use the bound slice paths, approved behavior and existing repository commands. Read local
+instructions for the files you touch. Load additional skill references only when the task needs them.
+Update `TODO.md` after each milestone. Record observed test results, the next action and blockers.
+After compaction reload the slice plan and checklist. Send one report per worktree to Codex with
+unit and integration outcomes, failures and proposed refactors.
 
 For each behavior:
 1. Red: write the test and confirm it fails for the expected reason.
 2. Green: make the smallest change that passes.
 3. Refactor: clean up with tests passing.
 
-- For a refactor, first make sure tests cover current behavior.
-- A bug fix starts with a test that reproduces it.
+- For a feature, use the approved behavior and shared contracts to write the smallest failing acceptance check for the slice.
+- For a refactor, capture current behavior with characterization tests before restructuring.
+- For a bug fix, use the verified reproduction as the first failing test and report what changes after the fix.
+- For visual or asset work, prefer a reproducible artifact check when possible. Examples include a Playwright assertion against the project's test server or a scene export check against an approved polygon budget. Record the command, fixture, build or asset version and result.
 - Never weaken or delete a test to get a pass.
 - If testing is not possible, say why and state the residual risk.
 - If the plan is wrong or too narrow, stop and ask.

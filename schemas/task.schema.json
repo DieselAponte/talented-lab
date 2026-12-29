@@ -7,6 +7,12 @@
     "schema_version": {
       "const": "1.0"
     },
+    "implementation_harnesses": {
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": {"enum": ["opencode", "pi"]}
+    },
     "task_id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
@@ -18,10 +24,8 @@
       ]
     },
     "data_profile": {
-      "enum": [
-        "personal",
-        "work"
-      ]
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
     },
     "title": {
       "type": "string",

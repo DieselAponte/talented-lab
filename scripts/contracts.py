@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 REVIEW_HEADINGS = ("Environment", "Flows covered", "Findings", "Not tested")
+REVIEW_SECTION_IDS = ("environment", "flows", "findings", "not-tested")
 PLAN_HEADINGS = (
     "Contextualización", "Requerimientos", "Diagnóstico del estado actual",
     "AGENTS.md leídos y skills", "Resultados esperados", "Pruebas de compilación",
@@ -17,6 +18,14 @@ PLAN_HEADINGS = (
     "Pruebas visuales mediante Playwright", "Criterios de aceptación",
     "Decisiones arquitectónicas pendientes", "Riesgos y estrategia de mitigación",
 )
+PLAN_SECTION_IDS = (
+    "context", "requirements", "current-state", "instructions", "outcomes", "build-tests",
+    "unit-tests", "integration-tests", "e2e-tests", "visual-tests", "acceptance", "decisions", "risks",
+)
+OPERATION_HEADINGS = ("Skills elegidas", "Descripción del cambio requerido",
+                      "Archivos y/o módulos involucrados", "Justificación")
+OPERATION_SECTION_IDS = ("skills", "change", "files", "rationale")
+SECTION_MARKER = re.compile(r"^(.+?)\s+<!-- lab:([a-z0-9-]+) -->$")
 
 
 class WorkflowError(Exception):
@@ -56,9 +65,17 @@ def markdown(path, schema=None):
     return (validate(schema, data) if schema else data), "\n".join(lines[end + 1:])
 
 
-def headings(body, required):
-    found = set(re.findall(r"^#{1,6} (.+)$", body, re.MULTILINE))
-    missing = set(required) - found
+def headings(body, required, section_ids):
+    found = set()
+    tagged = set()
+    for title in re.findall(r"^#{1,6} (.+)$", body, re.MULTILINE):
+        marker = SECTION_MARKER.fullmatch(title)
+        if marker:
+            found.add(marker[1])
+            tagged.add(marker[2])
+        else:
+            found.add(title)
+    missing = [title for title, key in zip(required, section_ids) if title not in found and key not in tagged]
     if missing:
         raise WorkflowError("Missing headings: " + ", ".join(sorted(missing)))
 
@@ -73,13 +90,13 @@ def task_artifact(run, filename, schema, task_id):
 def check_plan(run, task_id):
     plan, body = task_artifact(run, "02-Implementation-Plan.md", "implementation-plan", task_id)
     if plan["schema_version"] == "1.1":
-        headings(body, PLAN_HEADINGS)
-        operations = re.split(r"^## Detalle Operativo \d+ - .+$", body, flags=re.MULTILINE)[1:]
+        headings(body, PLAN_HEADINGS, PLAN_SECTION_IDS)
+        operations = re.split(r"^## (?:Detalle Operativo \d+ - .+|.+ <!-- lab:operation -->)$",
+                              body, flags=re.MULTILINE)[1:]
         if not operations:
-            raise WorkflowError("Add at least one Detalle Operativo heading.")
+            raise WorkflowError("Add at least one operation heading with the lab:operation marker.")
         for operation in operations:
-            headings(operation, ("Skills elegidas", "Descripción del cambio requerido",
-                                 "Archivos y/o módulos involucrados", "Justificación"))
+            headings(operation, OPERATION_HEADINGS, OPERATION_SECTION_IDS)
     return plan
 
 
@@ -92,7 +109,7 @@ def check_review(run, task_id):
     if len(ids) != len(set(ids)):
         raise WorkflowError("Duplicate Live Review finding IDs.")
     body = (run / "04-Live-Review.md").read_text(encoding="utf-8")
-    headings(body, REVIEW_HEADINGS)
+    headings(body, REVIEW_HEADINGS, REVIEW_SECTION_IDS)
     if set(re.findall(r"\bLR-[0-9]{3,}\b", body)) != set(ids):
         raise WorkflowError("Live Review Markdown and JSON finding IDs differ.")
     evidence_dir = run / "evidence"

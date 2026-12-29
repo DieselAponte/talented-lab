@@ -89,6 +89,17 @@
         "minLength": 1
       }
     },
+    "live_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "if": {"properties": {"enabled": {"const": false}}},
+      "then": {"required": ["reason"]}
+    },
     "work_slices": {
       "type": "array",
       "minItems": 2,

@@ -1,60 +1,89 @@
-# Talented AI Stack
+# talented-lab
 
-Flujo de desarrollo supervisado para T3 Code. Codex planifica, OpenCode y Pi implementan en worktrees distintos, Pi verifica el resultado integrado y Codex contrasta los hallazgos. Tú decides qué plan se ejecuta, qué cambios se integran y qué se publica.
+Talented Lab coordina un flujo de desarrollo en T3 Code. Parte de un brief, divide la implementación entre dos harnesses configurados y entrega evidencia de qué se verificó antes de sincronizar los cambios.
 
-La configuración se activa cuando preparas una etapa desde T3. Cada proyecto conserva sus instrucciones y sus skills locales. Puedes usar Codex, OpenCode y Pi directamente con su configuración habitual.
+## Instalación en el host de T3
 
-## 1. Prepara tu entorno
+Necesitas Git, Python 3.10 o posterior, T3 Code y los harnesses que usarás. Ejecuta la instalación en la máquina donde corre el servidor de T3. Si el servidor es remoto, usa ese host.
 
-Necesitas Python 3.10 o posterior, Git y T3 Code. En el host de T3, verifica que puedas iniciar los harnesses que vas a usar y que sus modelos estén autorizados para los datos del proyecto.
-
-```sh
-git clone https://github.com/DieselAponte/Talented-AI-Stack.git
-cd Talented-AI-Stack
+~~~sh
+git clone https://github.com/DieselAponte/talented-lab.git
+cd talented-lab
 python -m venv .venv
-```
+~~~
 
-Activa el entorno con `.venv/Scripts/Activate.ps1` en PowerShell o `source .venv/bin/activate` en Bash y verifica el checkout.
+Activa el entorno virtual con `.\.venv\Scripts\Activate.ps1` en PowerShell o `source .venv/bin/activate` en Bash. Desde allí, instala las dependencias y registra el lanzador una vez.
 
-```sh
+~~~sh
 python -m pip install -r requirements.txt
 python scripts/workflow.py validate-source
-python -m unittest discover -s evals -v
-```
+python scripts/workflow.py migrate-settings --apply
+python scripts/setup_t3.py --apply
+~~~
 
-## 2. Inicia tu primera tarea en T3
+En **T3 → Settings → Providers**, habilita y autentica los harnesses, actualiza su catálogo y comprueba que aparezcan los IDs exactos. En [`settings.local.json`](#configuración-del-host), define qué modelos puede usar cada perfil. Si la skill no aparece tras el registro, reinicia la sesión del agente. Conserva el checkout y su entorno virtual en la misma ubicación para que el lanzador pueda cargar las actualizaciones.
 
-1. Abre tu proyecto en T3 y selecciona un worktree de integración basado en la rama acordada por tu equipo.
-2. Añade `/.workflow/` al `.gitignore` de **ese proyecto**. Crea `.workflow/runs/ADMIN-001/` en el worktree de integración. Copia la [plantilla de solicitud](templates/project-workflow/00-request.md) como `00-request.md` y completa el objetivo, los límites, el perfil de datos y la aceptación.
-3. Copia el [ejemplo de routing](templates/project-workflow/routing.example.yml) a un archivo local fuera del proyecto y agrega los IDs de modelo aprobados en T3.
-4. En el terminal de ese worktree, ejecuta el resolver del checkout de Talented AI Stack. Usa el Python del entorno virtual que acabas de preparar. Sustituye las dos rutas de ejemplo por las del host de T3.
+## Iniciar una tarea
 
-```sh
-python "RUTA_AL_STACK/scripts/workflow.py" prepare --task ADMIN-001 --stage plan --routing "RUTA_AL_ROUTING"
-```
+Abre el proyecto en T3 con el harness orquestador compatible con el lanzador. Escribe `/talented-lab`, selecciona la skill y, a continuación, escribe tu prompt con el contexto y los requerimientos. Si el selector de comandos oculta las skills, usa `$talented-lab`. Al cambiar de proyecto, abre su hilo e invoca el stack de la misma forma.
 
-Abre un hilo supervisado con el harness y el modelo que aparecen en la salida. Pega el mensaje preparado en T3.
+El primer turno enlaza la auditoría y el Implementation Plan, resume los requisitos, muestra la división de trabajo y señala las preguntas abiertas. El brief indica qué etapas están hechas, en proceso o pendientes. Resuelve las preguntas y aprueba el plan en el mismo hilo para iniciar la ejecución. El orquestador coordina las etapas restantes y te consulta cuando haya una decisión de alcance, una corrección que aprobar o una operación Git que autorizar.
 
-> Quiero un dashboard administrativo y una entidad de venta. Define primero el contrato de datos. Propón qué archivos y pruebas corresponden a frontend y backend, qué queda fuera y qué decisiones necesitan mi aprobación.
+## Flujo de trabajo
 
-## 3. Del plan a la revisión
+~~~mermaid
+flowchart TD
+    A["T3 · invocar /talented-lab y escribir el brief"] --> B["Orquestador · explorar código, instrucciones y comandos del proyecto"]
+    B --> C["Auditar estado actual, brechas y criterios de aceptación"]
+    C --> D["Implementation Plan · alcance, dos frentes, hitos y pruebas"]
+    D --> E{"¿Plan aprobado y modelos disponibles?"}
+    E -->|Preguntas o configuración pendiente| D
+    E -->|Sí| F["T3 · delegar ambos frentes en paralelo"]
+    F --> G["Harness configurado · frente 1 en su worktree"]
+    F --> H["Harness configurado · frente 2 en su worktree"]
+    G --> I["Implementar o refactorizar · actualizar TODO y ejecutar TDD"]
+    H --> I
+    I -->|Cuota o bloqueo de proveedor| J["Registrar avance y relevar solo el frente afectado"]
+    J -->|Ruta autorizada disponible| I
+    J -->|Sin ruta disponible| M["Advisory Loop · resultados y pendientes"]
+    I -->|Ambos informes disponibles| K["Verificar alcance, commits y pruebas · integración autorizada"]
+    K --> L["Live Review · ejecutar el resultado y capturar evidencia"]
+    L --> M
+    M --> N{"¿Resultado aceptado o corrección aprobada?"}
+    N -->|Corrección aprobada| O["Actualizar el alcance de la corrección y ejecutar pruebas afectadas"]
+    O --> L
+    N -->|Resultado aceptado| P["Documentar resultados y sincronizar la rama autorizada"]
+    N -->|Evidencia o decisión pendiente| Q["Entregar informe parcial y esperar solo la decisión pendiente"]
+~~~
 
-| Etapa | Qué haces en T3 |
+| Componente | Operaciones y entregables |
 | --- | --- |
-| Plan y Gate A | Codex propone alcance, pruebas y división de trabajo. Revisas y apruebas el plan. |
-| Implementación | Abres OpenCode y Pi en worktrees distintos. Cada frente tiene rutas, TODO y TDD propios. |
-| Relevo | Si se detiene un escritor, registras su handoff y reanudas solo ese worktree con el siguiente harness. |
-| Integración | Compruebas los commits y las pruebas, autorizas la integración y verificas el resultado conjunto. |
-| Live Review y Gate B | Pi recoge evidencia. Codex verifica hallazgos y prepara el prompt de corrección. Tú decides qué se corrige y cuándo se publica. |
+| **T3 Code** | Abre el hilo del proyecto, expone los modelos y permisos efectivos, ejecuta delegaciones y muestra resultados y solicitudes de aprobación. |
+| **Lanzador y orquestador** | Lee las instrucciones del proyecto, prepara la auditoría y el plan, verifica ambos frentes y delega después de la aprobación. Espera los resultados de los implementadores antes de integrar y revisar. |
+| **Harnesses de implementación** | Trabajan en paralelo, con un escritor por worktree. Implementan o refactorizan, ejecutan las pruebas unitarias y de integración y registran hitos, resultados y bloqueos. |
+| **Resolver y worktrees** | Vinculan cada frente con el plan, su rama y su commit base. Guardan `TODO.md`, informes y `HANDOFF.md` bajo `.workflow/`. La exclusión local de Git se registra automáticamente. |
+| **Integración y Live Review** | Comprueban los informes y cambios de ambas ramas, ejecutan las pruebas del conjunto y revisan el resultado integrado. Según el proyecto, usan Playwright, capturas u otra evidencia definida en el plan. |
+| **Advisory Loop y cierre** | Entregan resultados por criterio, defectos reproducibles, mejoras opcionales y evidencia pendiente. Una corrección aprobada vuelve a pruebas y revisión. El cierre conserva la documentación duradera y sincroniza la rama cuando se autoriza. |
 
-Los comandos de cada etapa y el diagrama están en la [guía de operación de T3](docs/operations/supervised-t3.md).
+La [guía de operación](docs/operations/supervised-t3.md) reúne los comandos de diagnóstico, los artefactos y el procedimiento de relevo.
 
-## Qué se comparte entre worktrees
+## Configuración del host
 
-Cada worktree tiene su propia carpeta `.workflow/`. El operador vincula las tareas a un plan aprobado y el resolver lee los informes de cada worktree antes de integrar. Un relevo reutiliza el `HANDOFF.md` y el checkout del frente afectado. Git lleva los cambios de aplicación, pruebas y documentación duradera. La [guía de artefactos](docs/operations/supervised-t3.md#artefactos-locales-y-documentación-duradera) detalla qué revisar y copiar a `docs/` cuando corresponde.
+[`settings.json`](settings.json) da los valores iniciales. `settings.local.json` guarda los ajustes del host y está excluido de Git.
 
-## Estado y licencia
+| Campo | Uso |
+| --- | --- |
+| `pipeline` y `roles` | Consultar el flujo y ver qué harness tiene asignado cada rol. |
+| `models` | Indicar la preferencia general por harness. |
+| `profiles` y `defaults` | Autorizar IDs exactos por perfil y elegir el modelo inicial. Puedes agregar perfiles propios y nombrarlos en el prompt. Sin elección explícita, se usa `work`. |
+| `fallbacks` | Ordenar modelos de respaldo por perfil y harness. El relevo usa los IDs que también estén autorizados en `profiles` y visibles en T3. |
+| `permissions.mode` | `auto` por defecto. El modo efectivo depende del hilo padre y de las capacidades del harness. La aceptación automática de ediciones aún puede pedir permisos para comandos. Para supervisar las operaciones delegadas, selecciona `supervised` y abre el hilo padre en Supervised. |
 
-Versión inicial. Las pruebas sintéticas del resolver se han ejecutado en Windows y Ubuntu WSL. La validación integral con sesiones autenticadas en T3 y la comprobación en Fedora están pendientes.
+~~~sh
+python scripts/workflow.py show-settings
+python scripts/workflow.py configuration --profile work
+~~~
+
+`configuration` verifica la política local. La disponibilidad y autenticación se comprueban en T3 con su catálogo observado.
 
 El código y la documentación se pueden usar, modificar y redistribuir bajo la [licencia MIT](LICENSE).

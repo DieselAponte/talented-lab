@@ -6,3 +6,7 @@ version: 1
 profiles:
   personal: {}
   work: {}
+# When a harness has several approved models, pick its default separately.
+# defaults:
+#   personal:
+#     opencode: exact-approved-model-id

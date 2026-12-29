@@ -5,13 +5,12 @@ description: Entry point for any development task. Use when the user asks to bui
 
 # Workflow Orchestrator
 
-Rules live in `agent-workflow/policy/`. Read `WORKFLOW.md` for stages and gates.
+Read the canonical `policy/WORKFLOW.md` for stages and gates.
 
-1. Read the project instructions and `data_profile` (missing means `work`). Apply `SECURITY.md`.
-2. Look for `.workflow/runs/<TASK-ID>/`. Resume only when the operator launches the resume stage and supplies the verified handoff.
-3. Propose `quick` or `full` with one reason. Wait for confirmation.
-4. `full`: ask for the task ID if none exists, then create the run folder and `00-request.md` (objective, context, constraints, acceptance criteria, profile).
-5. Announce the current role and stage. In T3 load the shared and local skills listed in the operator's prepared stage. After triage, Gate B applies only to confirmed defects. Otherwise proceed to closeout when the developer starts it.
+1. Read the project instructions and enforce the run's data profile. Use `work` when it is absent.
+2. Reuse the intake record in T3. Outside that entry point, choose `quick` or `full` under the workflow policy and generate the task ID if needed.
+3. Guide T3 planning with the implementation-plan preset. Keep run metadata internal and present the brief with only decisions that need the developer.
+4. After approval, dispatch directly to implementation and TDD. Resume a stopped slice only with its verified handoff. Continue directly to Live Review when verification can run. After triage, Gate B applies only to confirmed defects.
 
 Never cross a gate without the developer's explicit approval.
 

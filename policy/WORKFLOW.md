@@ -16,6 +16,10 @@ No run folder is required.
 
 ## Full
 Artifacts live in `.workflow/runs/<TASK-ID>/`.
+At discovery, bootstrap the run before writing artifacts. The resolver registers
+`/.workflow/` in Git's shared local exclude file when needed. Keep the project's
+tracked `.gitignore` untouched. If the repository already tracks the directory,
+surface the conflict before proceeding.
 
 | Stage | Role | Output | Writes code |
 |---|---|---|---|
@@ -23,14 +27,18 @@ Artifacts live in `.workflow/runs/<TASK-ID>/`.
 | Audit | Planner | `01-Audit.md` | No |
 | Plan (grill-me) | Planner | `02-Implementation-Plan.md` | No |
 | **Gate A** | Developer | Plan approved | No |
-| Implementation (TDD) | Implementer | Code, tests, `03-Implementation-Report.md` | Yes |
-| Live Review | QA observer | `04-Live-Review.md`, `live-review.json`, `evidence/` | No |
-| Triage | Review triager | Results files, `Fix-Plan.md`, `fix-prompt.md` | No |
+| Implementation and TDD | OpenCode and Pi | Code, unit and integration tests, `03-Implementation-Report.md` per worktree | Yes |
+| Live Review | Codex | `04-Live-Review.md`, `live-review.json`, `evidence/` | No |
+| Advisory loop | Codex | `Results-and-Recommendations.md` in all outcomes; fix proposal for confirmed defects | No |
 | **Gate B** | Developer | Fix plan approved | No |
 | Fix and re-review | Implementer, QA observer | Code, tests, updated reports | Approved findings only |
-| Closeout | Developer | `CLOSEOUT.md` | No |
+| Documentation and developer sync | Codex and developer | `CLOSEOUT.md`, results, outstanding recommendations and publication decision | No |
 
 - Each independent task uses its own branch and worktree, with one writer at a time.
+- The approved plan triggers both implementers in parallel. Validate every slice and route in one dispatch preflight. Worktree checks and reading the changed code belong to each implementation turn.
+- After dispatch, the coordinator waits for results or material blockers. Leave detailed evidence in the run artifacts.
+- Live Review is part of the approved delivery cycle, including visual verification and captures where applicable. Start it when a verified test target is runnable. Omit it only when the approved plan records the developer's explicit opt-out.
+- If verification cannot finish, link an incomplete results report with the blocker. If it finishes, link the report after Codex's triage even when there are no findings. Reassess the outcome after corrections.
 - Gate B applies only when there are confirmed defects to fix.
 - A rejected gate returns to the previous stage.
 
@@ -50,11 +58,11 @@ assignments and worktrees.
 Treat this checkout as the canonical source for shared policy and skills. A project retains
 its own local instructions and skills. The operator passes only the context produced
 by the resolver for that task, worktree and stage. Independent slices can run concurrently
-in T3. After an authorized integration merge and tests against the merged commit, Pi
-reviews the running application in a separate thread. Codex verifies findings and prepares
+in T3. After an authorized integration merge and tests against the merged commit, Codex
+reviews the running application in a read-only review phase, verifies findings and prepares
 the correction prompt for Gate B before any authorized publication to develop.
 
 The operator records Gate A and Gate B as explicit actions. A draft field named
 `gate_a` or `gate_b` is descriptive. It does not authorize an edit.
-Use the T3 **Supervised** permission mode and stop the current writer before releasing
-its worktree or switching to Pi. See [operator guide](../docs/operations/supervised-t3.md).
+Respect the operator's T3 permission mode and stop the current writer before releasing
+its worktree or switching providers. See [operator guide](../docs/operations/supervised-t3.md).

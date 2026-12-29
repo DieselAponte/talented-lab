@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "permissions": {"mode": "auto"},
+  "pipeline": [
+    {"phase": "exploration", "roles": ["planner"]},
+    {"phase": "audit", "roles": ["planner"]},
+    {"phase": "planning", "roles": ["planner"]},
+    {"phase": "implementation-or-refactoring", "roles": ["implementer", "parallel_implementer"]},
+    {"phase": "tdd", "roles": ["implementer", "parallel_implementer"]},
+    {"phase": "live-review", "roles": ["qa_observer"]},
+    {
+      "phase": "advisory-loop",
+      "roles": ["review_triager"],
+      "next": {
+        "approved-correction": "implementation-or-refactoring",
+        "accepted-result": "documentation-and-developer-sync"
+      }
+    },
+    {"phase": "documentation-and-developer-sync", "roles": ["closeout"]}
+  ],
+  "roles": {
+    "planner": "codex",
+    "implementer": "opencode",
+    "parallel_implementer": "pi",
+    "backup_implementer": "pi",
+    "qa_observer": "codex",
+    "integration_reviewer": "codex",
+    "review_triager": "codex",
+    "closeout": "codex"
+  },
+  "models": {
+    "codex": "gpt-6.2-sol",
+    "opencode": "opencode/deepseek-v4.1-flash-free",
+    "pi": "openrouter/nvidia/nemotron-3.5-super-vl:free"
+  },
+  "profiles": {
+    "personal": {"codex": "gpt-6.2-sol"},
+    "work": {"codex": "gpt-6.2-sol"}
+  },
+  "defaults": {},
+  "fallbacks": {}
+}

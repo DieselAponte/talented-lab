@@ -21,10 +21,8 @@
       ]
     },
     "data_profile": {
-      "enum": [
-        "personal",
-        "work"
-      ]
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
     },
     "role": {
       "enum": [
@@ -88,6 +86,9 @@
     "checkout_digest": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "reason": {
+      "enum": ["quota", "provider_unavailable", "blocked", "operator_requested"]
     },
     "from_harness": {
       "enum": ["opencode", "pi", "codex"]

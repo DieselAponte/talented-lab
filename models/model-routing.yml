@@ -1,16 +1,20 @@
 version: 1
+implementation_harnesses: [opencode, pi]
+implementation_permission: auto-accept-edits
 roles:
   planner: codex
   implementer: opencode
   backup_implementer: pi
-  qa_observer: pi
+  qa_observer: codex
   integration_reviewer: codex
   review_triager: codex
   closeout: codex
 models:
   codex: gpt-6.2-sol
-  opencode: deepseek-v4.1-flash-free
-  pi: nvidia/nemotron-3.5-super-vl-120b-a12b
+  opencode: opencode/deepseek-v4.1-flash-free
+  pi: openrouter/nvidia/nemotron-3.5-super-vl:free
 profiles:
-  personal: []
-  work: []
+  personal:
+    codex: gpt-6.2-sol
+  work:
+    codex: gpt-6.2-sol
