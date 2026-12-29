@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "implementation-report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "plan_digest", "commands"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "task_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"},
+    "plan_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "checkout_head": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "cwd", "status", "exit_code", "result"],
+        "properties": {
+          "command": {"type": "string", "minLength": 1},
+          "cwd": {"type": "string", "minLength": 1},
+          "status": {"enum": ["passed", "failed", "skipped"]},
+          "exit_code": {"type": ["integer", "null"]},
+          "result": {"type": "string", "minLength": 1}
+        },
+        "allOf": [
+          {"if": {"properties": {"status": {"const": "passed"}}}, "then": {"properties": {"exit_code": {"const": 0}}}},
+          {"if": {"properties": {"status": {"const": "failed"}}}, "then": {"properties": {"exit_code": {"type": "integer", "not": {"const": 0}}}}},
+          {"if": {"properties": {"status": {"const": "skipped"}}}, "then": {"properties": {"exit_code": {"type": "null"}}}}
+        ]
+      }
+    }
+  }
+}

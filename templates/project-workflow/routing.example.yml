@@ -1,0 +1,8 @@
+version: 1
+# This operator-owned file belongs outside target repositories. Add the exact
+# installed model ID only after checking its provider, availability and terms.
+# Each harness accepts an exact ID or a list of approved IDs. Use --model
+# when the selected harness has more than one approved option.
+profiles:
+  personal: {}
+  work: {}

@@ -1,0 +1,16 @@
+version: 1
+roles:
+  planner: codex
+  implementer: opencode
+  backup_implementer: pi
+  qa_observer: pi
+  integration_reviewer: codex
+  review_triager: codex
+  closeout: codex
+models:
+  codex: gpt-6.2-sol
+  opencode: deepseek-v4.1-flash-free
+  pi: nvidia/nemotron-3.5-super-vl-120b-a12b
+profiles:
+  personal: []
+  work: []

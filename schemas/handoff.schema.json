@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "level": {
+      "enum": [
+        "quick",
+        "full"
+      ]
+    },
+    "data_profile": {
+      "enum": [
+        "personal",
+        "work"
+      ]
+    },
+    "role": {
+      "enum": [
+        "planner",
+        "implementer",
+        "qa_observer",
+        "review_triager"
+      ]
+    },
+    "stage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "worktree": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "next_action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approved_artifact": {
+      "enum": [
+        "02-Implementation-Plan.md",
+        "fix-prompt.md"
+      ]
+    },
+    "approved_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "checkout_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "from_harness": {
+      "enum": ["opencode", "pi", "codex"]
+    },
+    "test_results": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "task_id",
+    "level",
+    "data_profile",
+    "role",
+    "stage",
+    "approvals",
+    "branch",
+    "worktree",
+    "base_commit",
+    "changed_files",
+    "pending",
+    "next_action"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "1.1"
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "approved_artifact",
+          "approved_digest",
+          "checkout_digest",
+          "test_results"
+        ]
+      }
+    }
+  ]
+}
