@@ -1,0 +1,19 @@
+{
+  "profiles": {
+    "cliente-ejemplo": {
+      "codex": ["modelo-orquestador-aprobado"],
+      "opencode": ["proveedor/modelo-implementador-aprobado"],
+      "pi": ["proveedor/modelo-principal-aprobado", "otro-proveedor/modelo-respaldo-aprobado"]
+    }
+  },
+  "defaults": {
+    "cliente-ejemplo": {
+      "pi": "proveedor/modelo-principal-aprobado"
+    }
+  },
+  "fallbacks": {
+    "cliente-ejemplo": {
+      "pi": ["otro-proveedor/modelo-respaldo-aprobado"]
+    }
+  }
+}

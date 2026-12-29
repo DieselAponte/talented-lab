@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "default_profile": "personal",
   "permissions": {"mode": "auto"},
   "pipeline": [
     {"phase": "exploration", "roles": ["planner"]},
@@ -28,14 +29,10 @@
     "review_triager": "codex",
     "closeout": "codex"
   },
-  "models": {
-    "codex": "gpt-6.2-sol",
-    "opencode": "opencode/deepseek-v4.1-flash-free",
-    "pi": "openrouter/nvidia/nemotron-3.5-super-vl:free"
-  },
+  "models": {},
   "profiles": {
-    "personal": {"codex": "gpt-6.2-sol"},
-    "work": {"codex": "gpt-6.2-sol"}
+    "personal": {},
+    "work": {}
   },
   "defaults": {},
   "fallbacks": {}

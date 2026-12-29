@@ -85,6 +85,20 @@ class WorkflowTest(unittest.TestCase):
         launcher.write_bytes(launcher.read_bytes() + b"Custom instructions\n")
         self.assertEqual(cli(*args).returncode, 1)
 
+    def test_dispatch_uses_implementation_pair_from_approved_task(self):
+        request = self.run / "00-request.md"
+        _, metadata, body = request.read_text(encoding="utf-8").split("---", 2)
+        artifact(request, {**yaml.safe_load(metadata), "implementation_harnesses": ["pi", "codex"]}, body)
+        self.plan(self.run, [], [
+            {"id": "first", "harness": "pi", "branch": "feat/first", "paths": ["first.txt"],
+             "todo": ["First change", "Check input"], "checks": ["First test"]},
+            {"id": "second", "harness": "codex", "branch": "feat/second", "paths": ["second.txt"],
+             "todo": ["Second change", "Check output"], "checks": ["Second test"]},
+        ])
+        self.invoke("approve", "--gate", "A", "--confirm")
+        jobs = json.loads(self.invoke("dispatch-plan", "--routing", self.route).stdout)["jobs"]
+        self.assertEqual([job["harness"] for job in jobs], ["pi", "codex"])
+
     def test_fallbacks_skip_failed_unapproved_and_invisible_models(self):
         routing = self.base / "settings.json"
         config = json.loads((ROOT / "settings.json").read_text(encoding="utf-8"))
@@ -255,7 +269,7 @@ class WorkflowTest(unittest.TestCase):
         started = cli(CLI, *options)
         self.assertEqual(started.returncode, 0, started.stderr)
         request = self.project / ".workflow/runs/NEW-001/00-request.md"
-        self.assertIn("data_profile: work", request.read_text(encoding="utf-8"))
+        self.assertIn("data_profile: personal", request.read_text(encoding="utf-8"))
         child = self.base / "shared-exclude"
         self.git(self.project, "worktree", "add", "-b", "feat/exclude", str(child))
         self.assertEqual(self.git(child, "check-ignore", ".workflow/runs/NEW-001/00-request.md"),
@@ -333,11 +347,12 @@ class WorkflowTest(unittest.TestCase):
         config = json.loads((ROOT / "settings.json").read_text(encoding="utf-8"))
         config["permissions"]["mode"] = "supervised"
         config["profiles"]["client-a"] = {"codex": "fixture-codex"}
+        config["default_profile"] = "client-a"
         path.write_text(json.dumps(config), encoding="utf-8")
         command = [sys.executable, str(CLI), "intake", "--project", str(self.project), "--routing", str(path)]
         result = subprocess.run(command, input=json.dumps({
             "title": "Private interface", "objective": "Keep a behavior",
-            "acceptance_criteria": ["Fixture is unchanged"], "data_profile": "client-a",
+            "acceptance_criteria": ["Fixture is unchanged"],
         }), text=True, encoding="utf-8", capture_output=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         context = json.loads(result.stdout)

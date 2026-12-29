@@ -5,6 +5,7 @@
   "required": ["version", "permissions", "pipeline", "roles", "models", "profiles", "defaults"],
   "properties": {
     "version": {"const": 1},
+    "default_profile": {"$ref": "#/$defs/profile"},
     "permissions": {
       "type": "object",
       "additionalProperties": false,
@@ -29,7 +30,6 @@
     "models": {"type": "object", "additionalProperties": {"$ref": "#/$defs/model"}},
     "profiles": {
       "type": "object",
-      "required": ["personal", "work"],
       "propertyNames": {"$ref": "#/$defs/profile"},
       "additionalProperties": {
         "type": "object",

@@ -11,7 +11,7 @@
       "type": "array",
       "minItems": 2,
       "uniqueItems": true,
-      "items": {"enum": ["opencode", "pi"]}
+      "items": {"enum": ["codex", "opencode", "pi"]}
     },
     "task_id": {
       "type": "string",

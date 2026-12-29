@@ -8,6 +8,7 @@ DEFAULTS = ROOT / "settings.json"
 HOST = ROOT / "settings.local.json"
 LEGACY = ROOT / "models" / "model-routing.yml"
 LEGACY_HOST = ROOT / "models" / "model-routing.local.yml"
+DEFAULT_PROFILE = "personal"
 
 
 def settings(path):
@@ -19,8 +20,8 @@ def settings(path):
         raise WorkflowError("Pipeline phases must be unique and transitions must target a defined phase.")
     if any(role not in value["roles"] for phase in value["pipeline"] for role in phase["roles"]):
         raise WorkflowError("A pipeline phase references an undefined role.")
-    if set(value["roles"].values()) - value["models"].keys():
-        raise WorkflowError("Each routed harness needs a model preference.")
+    if value.get("default_profile", DEFAULT_PROFILE) not in value["profiles"]:
+        raise WorkflowError("The default profile must be declared in profiles.")
     return value
 
 
@@ -31,7 +32,7 @@ def merge_profiles(base, overrides):
 
 def migrate():
     value = settings(DEFAULTS)
-    if LEGACY.is_file():
+    if LEGACY_HOST.is_file() and LEGACY.is_file():
         legacy = load_yaml(LEGACY.read_text(encoding="utf-8"))
         for field in ("roles", "models"):
             value[field].update(legacy.get(field, {}))

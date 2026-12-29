@@ -78,7 +78,7 @@ def main():
     home = Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
     cli.add_argument("--skills-root", type=Path, default=home / "skills")
     cli.add_argument("--apply", action="store_true")
-    cli.add_argument("--profile", default="work")
+    cli.add_argument("--profile")
     args = cli.parse_args()
     try:
         target, result = register(args.skills_root.expanduser().resolve(), args.apply)
@@ -86,8 +86,9 @@ def main():
         cli.exit(1, f"{error}\n")
     print(f"{result}: {target}")
     if args.apply:
+        profile_args = ["--profile", args.profile] if args.profile else []
         check = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/workflow.py"), "configuration", "--profile", args.profile],
+            [sys.executable, str(ROOT / "scripts/workflow.py"), "configuration", *profile_args],
             capture_output=True, text=True, encoding="utf-8", check=False,
         )
         if check.returncode != 0:
@@ -95,7 +96,7 @@ def main():
         missing = [item["harness"] for item in json.loads(check.stdout) if item["status"] != "configured"]
         print("\nConfiguración talented-lab")
         print("1. Verifica los proveedores y sus modelos disponibles en T3 → Settings → Providers.")
-        print(f"2. Registra en {(ROOT / 'settings.local.json').as_posix()} los modelos aprobados para {args.profile}.")
+        print(f"2. Registra en {(ROOT / 'settings.local.json').as_posix()} los modelos aprobados del perfil activo.")
         if missing:
             print("   Pendiente para: " + ", ".join(missing) + ".")
         print("   Si autorizas varios modelos por harness, elige uno en defaults.")

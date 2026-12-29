@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator
 from yaml import YAMLError
 from parallel import bind, dirty_paths, payload, review_heads, slices, verify_assignment
 from results import RECEIPT as RESULTS_RECEIPT, REPORT as RESULTS_REPORT, record as record_results, verify as verify_results
-from settings import HOST, load_routing, migrate, permissions, settings
+from settings import DEFAULT_PROFILE, HOST, load_routing, migrate, permissions, settings
 
 PLAN = "02-Implementation-Plan.md"
 FIX = "fix-prompt.md"
@@ -247,7 +247,7 @@ def remember_model(args):
 def choose_route(config_path, role, profile, chosen_harness=None, chosen_model=None):
     catalog, local = load_routing(config_path)
     harness = chosen_harness or local.get("roles", {}).get(role, catalog["roles"][role])
-    catalog_model = local.get("models", {}).get(harness, catalog["models"][harness])
+    catalog_model = local.get("models", {}).get(harness, catalog["models"].get(harness))
     allowed = local.get("profiles", {}).get(profile, {}).get(harness)
     allowed = allowed if isinstance(allowed, list) else [allowed]
     if chosen_model is None:
@@ -260,7 +260,8 @@ def choose_route(config_path, role, profile, chosen_harness=None, chosen_model=N
         raise WorkflowError(f"Choose one of the approved {harness} models with --model.")
     model = chosen_model or (allowed[0] if allowed else None)
     if not isinstance(model, str) or not model.strip() or any(c.isspace() for c in model):
-        raise WorkflowError(f"No approved {harness} model for {profile}. Saved preference: {catalog_model}.")
+        hint = f" Saved preference: {catalog_model}." if catalog_model else ""
+        raise WorkflowError(f"No approved {harness} model for {profile}.{hint}")
     return harness, model
 
 
@@ -269,8 +270,8 @@ def configuration(config_path, profile, visible):
     roles = {**catalog["roles"], **local.get("roles", {})}
     for harness in sorted(set(roles.values())):
         candidates = visible.get(harness, [])
-        preferred = local.get("models", {}).get(harness, catalog["models"][harness])
-        ranked = sorted(candidates, key=lambda value: preferred.lower() not in value.lower())
+        preferred = local.get("models", {}).get(harness, catalog["models"].get(harness))
+        ranked = sorted(candidates, key=lambda value: bool(preferred and preferred.lower() not in value.lower()))
         try:
             _, selected = choose_route(config_path, "planner", profile, harness)
             status = "configured" if not visible or selected in candidates else "not visible in T3"
@@ -298,9 +299,10 @@ def dispatch_plan(run, routing=None):
         raise WorkflowError("Dispatch from the original idle integration worktree.")
     task, _ = task_artifact(run.path, "00-request.md", "task", run.task_id)
     work = slices(run.plan())
-    if {item["harness"] for item in work} != {"opencode", "pi"}:
-        raise WorkflowError("Dispatch requires independent OpenCode and Pi implementation slices.")
     _, local_config = load_routing(routing)
+    required = set(task.get("implementation_harnesses", ("opencode", "pi")))
+    if {item["harness"] for item in work} != required:
+        raise WorkflowError("Dispatch requires independent slices for the approved implementation harnesses.")
     jobs = []
     for item in work:
         harness, model = choose_route(routing, "implementer", task["data_profile"], item["harness"])
@@ -340,8 +342,11 @@ def stage_context(run, args):
         if selected and selected != assignment["harness"]:
             raise WorkflowError("Use the assigned harness or resume from a recorded handoff.")
         selected = assignment["harness"]
-    elif args.stage in {"implement", "fix"} and selected not in {None, "opencode", "pi"}:
-        raise WorkflowError("Codex implements only as an explicit fallback.")
+    elif args.stage in {"implement", "fix"} and selected:
+        catalog, config = load_routing(args.routing)
+        roles = {**catalog["roles"], **config.get("roles", {})}
+        if selected not in {roles["implementer"], roles["parallel_implementer"]}:
+            raise WorkflowError("Choose a configured implementation harness.")
     elif args.stage not in {"implement", "fix", "resume"} and selected:
         raise WorkflowError("The harness is fixed by this stage's role.")
     artifacts = ["00-request.md"]
@@ -358,12 +363,19 @@ def stage_context(run, args):
             previous = json.loads(run.artifact("last-writer.json").read_text(encoding="utf-8"))
             if previous["task_id"] != run.task_id or previous["harness"] != handoff.get("from_harness"):
                 raise WorkflowError("Handoff sender does not match the released slice writer.")
-        eligible = {"opencode": "pi", "pi": "codex"}.get(handoff.get("from_harness"))
-        if not eligible and (assignment or handoff.get("from_harness")):
+        catalog, config = load_routing(args.routing)
+        roles = {**catalog["roles"], **config.get("roles", {})}
+        order = list(dict.fromkeys(roles[role] for role in (
+            "implementer", "parallel_implementer", "backup_implementer", "planner"
+        )))
+        sender = handoff.get("from_harness")
+        remaining = order[order.index(sender) + 1:] if sender in order else []
+        if not remaining and (assignment or sender):
             raise WorkflowError("This handoff has no eligible fallback.")
-        if selected and selected != (eligible or "pi"):
+        eligible = remaining[0] if remaining else roles["backup_implementer"]
+        if selected and selected != eligible:
             raise WorkflowError("Requested fallback differs from the handoff route.")
-        selected = eligible or "pi"
+        selected = eligible
         artifacts.append("HANDOFF.md")
         if handoff["approved_artifact"] == FIX:
             gate = "B"
@@ -492,7 +504,7 @@ def intake(project, brief, routing=None):
     data = {
         **brief, "schema_version": "1.0", "level": "full",
         "task_id": brief.get("task_id", generated_id),
-        "data_profile": brief.get("data_profile", "work"),
+        "data_profile": brief.get("data_profile", local_config.get("default_profile", DEFAULT_PROFILE)),
         "constraints": brief.get("constraints", []),
         "implementation_harnesses": [
             local_config.get("roles", {}).get(role, base_config["roles"][role])
@@ -524,7 +536,7 @@ def main():
     migration.add_argument("--apply", action="store_true")
     config = subs.add_parser("configuration", help="Check approvals against an optional observed T3 model catalog.")
     config.add_argument("--routing", type=Path)
-    config.add_argument("--profile", default="work")
+    config.add_argument("--profile")
     config.add_argument("--visible-catalog", type=Path, help="JSON mapping of harnesses to model IDs observed in T3.")
     fallback = subs.add_parser("next-model", help="Select a configured fallback after a quota or model availability failure.")
     fallback.add_argument("--routing", type=Path)
@@ -534,7 +546,7 @@ def main():
     fallback.add_argument("--visible-catalog", type=Path, required=True)
     remember = subs.add_parser("remember-model", help="Save a developer-approved T3 model for later tasks.")
     remember.add_argument("--profile", required=True)
-    remember.add_argument("--harness", choices=("opencode", "pi"), required=True)
+    remember.add_argument("--harness", choices=("codex", "opencode", "pi"), required=True)
     remember.add_argument("--model", required=True)
     remember.add_argument("--routing", type=Path)
     remember.add_argument("--visible-catalog", type=Path, required=True)
@@ -550,7 +562,7 @@ def main():
         if command == "start":
             sub.add_argument("--title", required=True)
             sub.add_argument("--objective", required=True)
-            sub.add_argument("--profile", default="work")
+            sub.add_argument("--profile")
             sub.add_argument("--constraint", action="append", default=[])
             sub.add_argument("--accept", action="append", required=True)
         if command == "prepare":
@@ -610,8 +622,12 @@ def main():
                 for models in visible.values()
             ):
                 raise WorkflowError("Expected a JSON mapping of harnesses to lists of model IDs.")
-            result = (next_model(args, visible) if args.command == "next-model"
-                      else list(configuration(args.routing, args.profile, visible)))
+            if args.command == "next-model":
+                result = next_model(args, visible)
+            else:
+                _, config = load_routing(args.routing)
+                profile = args.profile or config.get("default_profile", DEFAULT_PROFILE)
+                result = list(configuration(args.routing, profile, visible))
             print(json.dumps(result, indent=2))
             return 0
         if args.command == "remember-model":
@@ -619,6 +635,8 @@ def main():
             return 0
         run = Run(args.project.resolve(), args.task)
         if args.command == "start":
+            if not args.profile:
+                args.profile = load_routing(None)[1].get("default_profile", DEFAULT_PROFILE)
             run.start(args)
             print(run.artifact("00-request.md"))
         elif args.command == "prepare":

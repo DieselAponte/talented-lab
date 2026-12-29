@@ -2,6 +2,8 @@
 
 ## En desarrollo
 
+- Perfil `personal` predeterminado, plantilla para perfiles propios y configuración de modelos sin rutas preautorizadas en instalaciones nuevas.
+- Asistente de instalación para Windows, Linux y macOS con detección de harnesses, acceso al inicio de sesión nativo y entorno virtual sin activación manual.
 - README con instalación, punto de entrada único y diagrama por componentes. Selección ordenada de modelos de respaldo por perfil, según las autorizaciones y el catálogo visible en T3.
 - Configuración central por host para perfiles, roles, modelos, pipeline y permisos Auto o Supervised. Migración de preferencias YAML existentes.
 

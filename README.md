@@ -4,24 +4,23 @@ Talented Lab coordina un flujo de desarrollo en T3 Code. Parte de un brief, divi
 
 ## Instalación en el host de T3
 
-Necesitas Git, Python 3.10 o posterior, T3 Code y los harnesses que usarás. Ejecuta la instalación en la máquina donde corre el servidor de T3. Si el servidor es remoto, usa ese host.
+Necesitas Git y Python 3.10 o posterior en la máquina donde corre el servidor de T3. Puedes usar T3 en ese equipo o conectarte a un servidor remoto. En Fedora, puedes usar el AppImage o el servidor CLI de T3. [Instalación de T3](https://t3.codes/docs/install)
 
-~~~sh
+```sh
 git clone https://github.com/DieselAponte/talented-lab.git
 cd talented-lab
-python -m venv .venv
-~~~
+```
 
-Activa el entorno virtual con `.\.venv\Scripts\Activate.ps1` en PowerShell o `source .venv/bin/activate` en Bash. Desde allí, instala las dependencias y registra el lanzador una vez.
+| Host | Comando |
+| --- | --- |
+| Fedora, otras distribuciones Linux y macOS | `python3 scripts/install.py` |
+| Windows | `py -3 scripts/install.py` |
 
-~~~sh
-python -m pip install -r requirements.txt
-python scripts/workflow.py validate-source
-python scripts/workflow.py migrate-settings --apply
-python scripts/setup_t3.py --apply
-~~~
+El asistente detecta T3 y los harnesses que estén en el PATH, indica si hay señales de credenciales locales, prepara el entorno virtual, instala las dependencias y registra `/talented-lab`. Puedes usar `--check` para ver el diagnóstico sin instalar o `--apply` para instalar sin el diálogo inicial. El asistente usa directamente el Python del entorno virtual. No requiere PowerShell, activar el entorno ni usar privilegios de administrador. Si tu instalación de Debian o Ubuntu no incluye `venv`, instala `python3-venv` con el gestor de paquetes y vuelve a ejecutar el asistente. [Entornos virtuales en Fedora](https://developer.fedoraproject.org/tech/languages/python/multiple-pythons.html)
 
-En **T3 → Settings → Providers**, habilita y autentica los harnesses, actualiza su catálogo y comprueba que aparezcan los IDs exactos. En [`settings.local.json`](#configuración-del-host), define qué modelos puede usar cada perfil. Si la skill no aparece tras el registro, reinicia la sesión del agente. Conserva el checkout y su entorno virtual en la misma ubicación para que el lanzador pueda cargar las actualizaciones.
+Si ya tienes proveedores configurados, conserva las sesiones existentes. Si quieres conectar uno desde el asistente, usa la opción interactiva o pasa `--connect pi`, `--connect opencode` o `--connect codex`. La autenticación la solicita el harness. Las claves se quedan en su almacén nativo o en la configuración de la instancia de T3. Algunas instalaciones administradas por T3 están fuera del PATH. En ese caso, verifica las instancias y actualiza sus catálogos desde **T3 → Settings → Providers**.
+
+La plantilla pública deja vacías las autorizaciones de modelos. En el host, copia los IDs exactos que ves en T3 a `settings.local.json` o autorízalos en la primera tarea. Para hacerlo por CLI desde un catálogo observado, usa `--profile PERFIL --catalog CATALOGO.json --model HARNESS=ID`. El catálogo es un objeto JSON con una lista de IDs por harness. Conserva el checkout y su entorno virtual en la misma ubicación. Si el lanzador todavía no aparece, reinicia la sesión del agente.
 
 ## Iniciar una tarea
 
@@ -75,9 +74,13 @@ La [guía de operación](docs/operations/supervised-t3.md) reúne los comandos d
 | --- | --- |
 | `pipeline` y `roles` | Consultar el flujo y ver qué harness tiene asignado cada rol. |
 | `models` | Indicar la preferencia general por harness. |
-| `profiles` y `defaults` | Autorizar IDs exactos por perfil y elegir el modelo inicial. Puedes agregar perfiles propios y nombrarlos en el prompt. Sin elección explícita, se usa `work`. |
+| `profiles` y `defaults` | Autorizar IDs exactos por perfil y elegir el modelo inicial. Puedes agregar perfiles propios y nombrarlos en el prompt. Selecciona el valor inicial mediante `default_profile`, que viene en `personal`. |
 | `fallbacks` | Ordenar modelos de respaldo por perfil y harness. El relevo usa los IDs que también estén autorizados en `profiles` y visibles en T3. |
 | `permissions.mode` | `auto` por defecto. El modo efectivo depende del hilo padre y de las capacidades del harness. La aceptación automática de ediciones aún puede pedir permisos para comandos. Para supervisar las operaciones delegadas, selecciona `supervised` y abre el hilo padre en Supervised. |
+
+Los perfiles separan **qué datos puedes enviar y qué modelos pueden recibirlos**. Puedes usar `personal` para tu propio software, robótica, electrónica o escenas 3D. Usa `work` para materiales del empleador o de clientes. Un mismo modelo puede figurar en ambos si está aprobado para los dos. Un proyecto puede declarar su perfil en sus instrucciones y tú puedes indicarlo en el prompt. Usa la [plantilla de perfil](templates/profiles.example.json) para separar, por ejemplo, un cliente o un proyecto local. Copia sus tres bloques a la configuración del host y sustituye los IDs de ejemplo.
+
+Los modelos y proveedores se eligen por perfil. Los roles de ejecución se pueden reasignar entre los tres harnesses que admite el resolver, con dos harnesses distintos para los frentes en paralelo. El registro de la skill sigue usando el catálogo de Codex en T3.
 
 ~~~sh
 python scripts/workflow.py show-settings
